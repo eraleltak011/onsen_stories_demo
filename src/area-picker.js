@@ -1,5 +1,5 @@
 export const AREA_GROUPS=[
- {id:'road',label:'県道エリア',rooms:[['town','県道'],['lanes','裏通り'],['market','スーパー'],['pachinko','パチンコ店'],['reuse','リユース店'],['office','古いビル'],['river','川辺の小公園']]},
+ {id:'road',label:'県道エリア',rooms:[['town','県道'],['lanes','裏通り'],['home','自宅'],['market','スーパー'],['pachinko','パチンコ店'],['reuse','リユース店'],['office','古いビル'],['river','川辺の小公園']]},
  {id:'bathhouse',label:'銭湯内',rooms:[['entry','玄関・番台'],['hallway','縁側廊下'],['bath','大浴場'],['changing','脱衣所'],['lounge','休憩所'],['outdoor','露天風呂'],['sauna','サウナ'],['shop','売店'],['courtyard','涼み中庭']]},
  {id:'center',label:'中心地',rooms:[['station','駅・改札'],['mall-food','1F 食品'],['mall-style','2F 服と雑貨'],['mall-books','3F 本とカフェ'],['bus','バス車内']]},
  {id:'test',label:'テスト',rooms:[['lab-oblique','A 斜め固定'],['lab-top','B 真上固定'],['lab-follow','C 真上追従'],['lab-side','D 真横'],['lab-center','E 主人公中心']]}

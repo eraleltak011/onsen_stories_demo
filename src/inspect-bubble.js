@@ -42,5 +42,5 @@ export function mountInspectBubble(stage){
   if(doc.body.dataset.phoneMode==='on')stage.scrollIntoView({block:'nearest',inline:'nearest'});
   return true;
  }
- return {show,close};
+ return {show,close,isOpen:()=>!frame.hidden};
 }

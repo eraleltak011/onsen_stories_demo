@@ -213,7 +213,7 @@ test('alley trigger geometry is preserved while door hardware overlays are indep
  }
  assert.deepEqual(map.spots.find(x=>x.id==='office-door').hit,[.711,.381,.793,.638]);
  assert.deepEqual(map.spots.find(x=>x.id==='reuse-door').hit,[.45,.373,.565,.638]);
- assert.deepEqual(map.spots.filter(x=>x.room).map(x=>x.room),['pachinko','reuse','office','town','river']);
+ assert.deepEqual(map.spots.filter(x=>x.room).map(x=>x.room),['pachinko','reuse','office','town','river','home']);
 });
 
 test('market checkout and rest of the basket loop remain available after the counter overlay',async()=>{
