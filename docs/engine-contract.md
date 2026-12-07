@@ -79,6 +79,7 @@ gameState.purchase(id, {price, count=1})
 // → {ok:true, spent} か {ok:false, reason}
 // reason: 'yen'（お金が足りない） 'full'（持ちきれない）
 //         'not-for-sale'（売り物ではない） 'unknown'（一覧にない）
+//         'invalid-count'（個数が1以上の整数ではない）
 ```
 
 支払いと受け取りは必ず一緒に起きます。片方だけ起きることはありません。`price` を省くとアイテム一覧の値段を使います。

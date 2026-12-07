@@ -111,3 +111,20 @@ test('the item catalog is well formed',()=>{
  }
  assert.equal(itemById('constructor'),null);
 });
+
+test('invalid purchase quantities and price overrides for key items cannot change state',()=>{
+ const s=createGameState();s.wallet.earn(1000);const before=s.snapshot(),seen=[];s.subscribe(change=>seen.push(change));
+ for(const count of [0,-1,1.5,NaN,Infinity,'2'])assert.deepEqual(s.purchase('bread',{count}),{ok:false,reason:'invalid-count'});
+ assert.deepEqual(s.purchase('blue-mitten',{price:1}),{ok:false,reason:'not-for-sale'});
+ assert.equal(s.inventory.has('bread',0),false);
+ assert.deepEqual(s.snapshot(),before);assert.deepEqual(seen,[]);
+});
+test('load and reset inside a failed batch never persist or notify',()=>{
+ const db=storage(),s=createGameState({storage:db});s.wallet.earn(400);const before=s.snapshot(),stored=db.raw.get(SAVE_KEY),seen=[];s.subscribe(c=>seen.push(c));
+ assert.equal(s.batch(()=>{s.load({yen:25});s.reset();return false;}),false);
+ assert.deepEqual(s.snapshot(),before);assert.equal(db.raw.get(SAVE_KEY),stored);assert.deepEqual(seen,[]);
+ assert.throws(()=>s.batch(()=>{s.load({yen:50});throw Error('cancel');}));
+ assert.deepEqual(s.snapshot(),before);assert.equal(db.raw.get(SAVE_KEY),stored);assert.deepEqual(seen,[]);
+ s.batch(()=>{s.load({yen:300});s.wallet.earn(25);});
+ assert.equal(s.wallet.yen,325);assert.equal(JSON.parse(db.raw.get(SAVE_KEY)).yen,325);assert.deepEqual(seen.map(c=>c.type),['load','wallet']);
+});

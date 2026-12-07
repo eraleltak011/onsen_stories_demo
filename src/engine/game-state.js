@@ -90,7 +90,7 @@ export function createGameState({storage=null}={}){
  const inventory={
   list(){return Object.entries(data.items).map(([id,count])=>({id,count,item:itemById(id)}));},
   count(id){return data.items[id]??0;},
-  has(id,n=1){return inventory.count(id)>=n;},
+  has(id,n=1){return !!itemById(id)&&okAmount(n)&&inventory.count(id)>=n;},
   room(id){const item=itemById(id);return item?item.max-inventory.count(id):0;},
   add(id,n=1){
    if(!itemById(id)||!okAmount(n)||inventory.room(id)<n)return false;
@@ -121,19 +121,20 @@ export function createGameState({storage=null}={}){
  function purchase(id,{price=itemById(id)?.price,count=1}={}){
   const item=itemById(id);
   if(!item)return {ok:false,reason:'unknown'};
-  if(!Number.isSafeInteger(price)||price<0)return {ok:false,reason:'not-for-sale'};
+  if(item.price===null||!Number.isSafeInteger(price)||price<0)return {ok:false,reason:'not-for-sale'};
+  if(!okAmount(count))return {ok:false,reason:'invalid-count'};
   if(inventory.room(id)<count)return {ok:false,reason:'full'};
   const total=price*count;
   if(total>data.yen)return {ok:false,reason:'yen'};
-  batch(()=>{if(total)wallet.spend(total,'buy:'+id);inventory.add(id,count);});
+  batch(()=>{if(total&&!wallet.spend(total,'buy:'+id))return false;return inventory.add(id,count);});
   return {ok:true,spent:total};
  }
  const api={
   flags,wallet,inventory,batch,purchase,
   subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn);},
   snapshot(){return structuredClone(data);},
-  load(raw){data=cleanSave(raw);save();emit([{type:'load'}]);},
-  reset(){data=blank();save();emit([{type:'reset'}]);}
+  load(raw){data=cleanSave(raw);commit({type:'load'});},
+  reset(){data=blank();commit({type:'reset'});}
  };
  return api;
 }
