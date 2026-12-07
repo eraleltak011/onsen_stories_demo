@@ -29,7 +29,7 @@ import './control-presets.css';
 import {createErrands} from './errands.js';
 import {mountErrandJournal} from './errand-ui.js';
 import {passageThreshold,passageDestinations} from './bath-passage.js';
-import {yuzuEnabled,YUZU_LIMITS,floatYuzu,winterLine,paintYuzuSeason} from './yuzu-season.js';
+import {yuzuEnabled,YUZU_LIMITS,floatYuzu,paintYuzuSeason} from './yuzu-season.js';
 import './errands.css';
 import {createLabCamera} from './lab-camera.js';
 import {hitsNpc,npcGeometry,playerAtlasSize} from './character-scale.js';
@@ -37,6 +37,8 @@ import {walkCameraFor} from './walk-camera.js';
 import {LAB_MODES,isSide,isTop,sceneFor,positionKey,paintTopVisitor} from './lab-modes.js';
 import {createHomeLife,homeActionLabel,useHomeSpot} from './home-life.js';
 import {createGameState} from './engine/game-state.js';
+import {startDialogue} from './engine/dialogue.js';
+import {TALK} from './engine/talk-scripts.js';
 import {ITEMS} from './engine/items.js';
 import {outfitFor,drawCasual} from './outfit.js';
 import {prepareBusPanes,paintBusPanes} from './bus-windows.js';
@@ -279,7 +281,7 @@ questButton.addEventListener('click',()=>{
   applyErrand({room:activeRoom,actor:actor.id},true);
  }
 });
-const lost=createLostStory(journalStorage);
+const lost=createLostStory(gameState);
 const lostTell=$('#lost-tell'),lostAnswer=$('#lost-answer');
 function renderLost(){
  const current=lost.beat,done=!current;
@@ -382,7 +384,8 @@ function setTone(input){
  if(tone==='night')url.searchParams.set('time','night');else url.searchParams.delete('time');
  history.replaceState(null,'',url);
 }
-function currentCastLine(who){return winterLine(season,who.id)||castLine(who,tone==='night');}
+// The greeting comes from the dialogue engine (seasonal, night or day line; sets met.<id>).
+function currentCastLine(who){return startDialogue(who.id,{state:gameState,room:activeRoom,tone,season:season?'yuzu':null},TALK)?.current.text||castLine(who,tone==='night');}
 function updateSeason(){
  seasonalButton.setAttribute('aria-pressed',String(season));
  seasonNote.hidden=!season;

@@ -8,6 +8,23 @@ export const MAX_YEN=999999;
 // Legacy per-feature saves folded into the first save.
 export const LEGACY_HOME_KEY='konetsuchi.home.v1';
 const LEGACY_POCKET_MONEY=500;
+export const LEGACY_LOST_KEY='konetsuchi.lost-mitten.v1';
+// Old per-feature saves that are folded in whenever the game save has no value
+// for them yet, so they also reach players who already have a game save.
+function foldLegacy(data,storage){
+ let changed=false;
+ if(!Object.hasOwn(data.flags,'story.lost-mitten.step')){
+  let raw=null;try{raw=storage?.getItem(LEGACY_LOST_KEY);}catch{}
+  if(/^[1-3]$/.test(raw??'')){
+   const step=Number(raw);
+   data.flags['story.lost-mitten.step']=step;
+   // Steps 1 and 2: the mitten is still being carried.
+   if(step<3&&!data.items['blue-mitten'])data.items['blue-mitten']=1;
+   changed=true;
+  }
+ }
+ return changed;
+}
 const FLAG_NAME=/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
 const blank=()=>({version:SAVE_VERSION,yen:0,items:{},flags:{}});
 const okYen=n=>Number.isSafeInteger(n)&&n>=0&&n<=MAX_YEN;
@@ -45,9 +62,11 @@ export function createGameState({storage=null}={}){
  let data=null;
  try{const raw=storage?.getItem(SAVE_KEY);if(raw!=null)data=cleanSave(JSON.parse(raw));}catch{}
  data??=migrateLegacy(storage);
+ const folded=foldLegacy(data,storage);
  const listeners=new Set();
  let depth=0,queued=[];
  const save=()=>{try{storage?.setItem(SAVE_KEY,JSON.stringify(data));}catch{}};
+ if(folded)save();
  const emit=changes=>{for(const change of changes)for(const fn of [...listeners]){try{fn(change,api);}catch(e){console.error(e);}}};
  const commit=change=>{if(depth){queued.push(change);return;}save();emit([change]);};
  const flags={
