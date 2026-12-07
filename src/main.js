@@ -1002,8 +1002,11 @@ function frame(ms){
  }
  if(!segment){
   const buffered=pending;pending=null;
-  const walked=held.size>0&&walkHeld();
-  if(walked){/* a held key or pad keeps walking */}
+  // A short tap that was already released wins over keys still held, so
+  // ↑-held plus a quick → still turns right for one step.
+  const tapped=buffered&&![...held.values()].includes(buffered);
+  if(tapped)step(buffered);
+  else if(held.size>0&&walkHeld()){/* a held key or pad keeps walking */}
   else if(buffered)step(buffered);
   else if(queue.length)start(queue.shift());
   else if(document.body.dataset.moving==='true')finished();

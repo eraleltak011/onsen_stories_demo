@@ -19,10 +19,12 @@ export function pickHeldDirection(map,cell,held,allowed=()=>true){
 }
 // A tap that lands on an object's padding, or just beside it, settles on the
 // nearest open tile within one tile of the finger instead of being ignored.
-// It never reaches further, so a tap on a tub or wall cannot pull the walker
-// several tiles onto an exit; tiles listed in `avoid` (doors) are skipped.
+// Only taps on the floor itself are corrected: a tap on a wall, window or sill
+// projects outside the floor grid and is ignored, so it can never pull the
+// walker across the room. Tiles listed in `avoid` (doors) are skipped.
 export function snapTapCell(map,gx,gy,{avoid=[],reach=1}={}){
  if(!Number.isFinite(gx)||!Number.isFinite(gy))return null;
+ if(gx<0||gy<0||gx>=map.cols||gy>=map.rows)return null;
  const tx=Math.floor(gx),ty=Math.floor(gy);
  if(walkable(map,tx,ty))return [tx,ty];
  const skip=new Set(avoid.map(([x,y])=>x+':'+y));
