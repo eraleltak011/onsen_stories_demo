@@ -116,6 +116,7 @@ export function mountPeople(host,{cast={},areas=[],roaming={},go=()=>{},paintPor
  host.addEventListener('keydown',e=>{if(e.key.startsWith('Arrow'))e.stopPropagation();});
  redraw();
  return {
+  hasMet(actorId){return met.has(actorId);},
   meet(actorId){
    if(!valid.has(actorId)||met.has(actorId))return false;
    met.add(actorId);try{save?.setItem(SAVE_KEY,JSON.stringify([...met]));}catch{}

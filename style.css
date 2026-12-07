@@ -50,3 +50,8 @@ body[data-room=shop][data-time=day]{background:radial-gradient(ellipse at 48% -6
 
 #bgm-toggle{min-height:40px;padding:.22rem .65rem;font-size:.83rem;border-color:#c5a277;white-space:nowrap}
 #bgm-toggle[aria-pressed=true]{background:#ead09e;color:#392a22}
+
+.resident-dialogue-choices{display:flex;gap:.34rem;flex-wrap:wrap;flex-basis:100%;align-items:center}
+.resident-dialogue-choices[hidden]{display:none}
+#cast-chat .resident-dialogue-choices button,#folk-chat .resident-dialogue-choices button{min-height:40px;background:#f0d6ad;color:#3e2c20;border-color:#dfba89}
+#folk-chat>.resident-dialogue-choices{grid-column:1 / -1;grid-row:auto}

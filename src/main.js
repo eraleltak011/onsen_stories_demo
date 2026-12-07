@@ -1,3 +1,4 @@
+import {createResidentDialogue,mountResidentDialogue} from './resident-dialogue.js';
 import {footprintAt} from './object-footprints.js';
 import {bathCanCross,bathFloorTarget,bathLanding,bathOpeningAt,isBathCollisionRoom} from './bath-collision.js';
 import {mountThresholdScene,passagePose,thresholdStyle} from './threshold-scene.js';
@@ -187,7 +188,7 @@ function revealStageDialogue(){
  if(document.body.dataset.phoneMode==='on')$('#stage').scrollIntoView({block:'nearest',inline:'nearest'});
 }
 function closeFolk(){
- if(folkChatId){folkChatId=null;folkChat.hidden=true;}
+ if(folkChatId){walkingDialogue.interrupt();folkChatId=null;folkChat.hidden=true;}
 }
 function currentFolk(){return !loading&&!riding&&!segment&&!queue.length&&folkArt?nearTownfolk(crowd,cell):null;}
 function refreshFolk(){
@@ -198,9 +199,9 @@ function refreshFolk(){
 }
 folkTalk.addEventListener('click',()=>{
  const p=currentFolk();if(!p)return;
- closeChat();inspection.close();folkChatId=p.bio.id;people.meet(p.bio.id);
+ closeChat();inspection.close();folkChatId=p.bio.id;
  $('#folk-name').textContent=p.bio.name;
- $('#folk-line').textContent=tone==='night'?p.bio.nightLine:p.bio.line;
+ greetResident(walkingDialogue,p.bio,()=>tone==='night'?p.bio.nightLine:p.bio.line);
  folkChat.hidden=false;revealStageDialogue();gestureLabel(folkGesture,p.bio.id);playGesture(p.bio.id);refreshFolk();
 });
 $('#folk-close').addEventListener('click',()=>{closeFolk();refreshFolk();if(!folkTalk.hidden)folkTalk.focus({preventScroll:true});});
@@ -286,10 +287,21 @@ function refreshErrandProp(){
 questProp.addEventListener('click',()=>{if(errandPropAt())applyErrand({room:activeRoom,spot:'window'});});
 questButton.addEventListener('click',()=>{
  if(!chat.hidden&&!loading&&!riding&&!segment&&actor&&beside(actor,cell)&&document.body.dataset.speaker===actor.id){
-  applyErrand({room:activeRoom,actor:actor.id},true);
+  fixedDialogue.interrupt();applyErrand({room:activeRoom,actor:actor.id},true);
  }
 });
 const lost=createLostStory(journalStorage);
+const residentMemory=createResidentDialogue(journalStorage);
+const fixedDialogue=mountResidentDialogue(chat.querySelector('.cast-tools'),$('#cast-line'),residentMemory);
+const walkingDialogue=mountResidentDialogue(folkChat,$('#folk-line'),residentMemory);
+function residentContext(){
+ return {tone,season:season?'yuzu':'regular',story:lost.beat?'open':'returned'};
+}
+function greetResident(box,who,fallback){
+ const first=!people.hasMet(who.id);
+ box.open({speaker:who.id,first,...residentContext()},fallback);
+ people.meet(who.id);
+}
 const lostTell=$('#lost-tell'),lostAnswer=$('#lost-answer');
 function renderLost(){
  const current=lost.beat,done=!current;
@@ -314,6 +326,7 @@ function commitLost(answer){
  const ctx=lostContext();if(!ctx)return;
  const result=lost.advance({...ctx,answer});
  if(!result.line)return;
+ fixedDialogue.interrupt();
  $('#cast-line').textContent=result.line;
  if(result.changed){
   renderLost();syncLostConversation(actor);dialogueArt.expression();
@@ -324,6 +337,7 @@ function commitLost(answer){
 }
 lostTell.addEventListener('click',()=>{
  if(!lostContext()||lostTell.hidden)return;
+ fixedDialogue.interrupt();
  if(lost.beat?.id==='return'){
   lostTell.hidden=true;lostAnswer.hidden=false;
   $('#cast-line').textContent='「青い手袋ですか。見せてもらえるかな。親指のところ、何色の糸で繕ってあった？」';
@@ -334,13 +348,13 @@ for(const b of lostAnswer.querySelectorAll('button'))b.addEventListener('click',
 $('#lost-restart').addEventListener('click',()=>{lost.reset();renderLost();syncLostConversation(chat.hidden?null:actor);});
 renderLost();
 function closeChat(){
- if(!chat.hidden){chat.hidden=true;delete document.body.dataset.speaker;}
+ if(!chat.hidden){fixedDialogue.interrupt();chat.hidden=true;delete document.body.dataset.speaker;}
 }
 function speak(who){
  if(!who||!actor||who.id!==actor.id)return;
  closeFolk();inspection.close();
- people.meet(who.id);
- $('#cast-name').textContent=who.name;$('#cast-line').textContent=currentCastLine(who);dialogueArt.speak(who.id,actorImage.currentSrc||actorImage.src);
+ greetResident(fixedDialogue,who,()=>currentCastLine(who));
+ $('#cast-name').textContent=who.name;dialogueArt.speak(who.id,actorImage.currentSrc||actorImage.src);
  greetingAt=ambientClock/1000;needsPaint=true;
  questCue.hidden=true;
  const q=errands.nextAt({room:activeRoom,actor:who.id});
@@ -383,10 +397,10 @@ function setTone(input){
  const changed=tone!==match;tone=match;music.setTone(tone);
  for(const b of timeButtons)b.setAttribute('aria-pressed',String(b.dataset.time===tone));
  document.body.dataset.time=tone;
- const guest=crowd?.people.find(p=>p.bio.id===folkChatId);if(guest)$('#folk-line').textContent=tone==='night'?guest.bio.nightLine:guest.bio.line;
+ if(folkChatId)walkingDialogue.refresh(residentContext());
  if(changed&&rawRoom&&!loading){
   chooseLayers();needsPaint=true;
-  if(actor&&!chat.hidden)$('#cast-line').textContent=currentCastLine(actor);
+  if(actor&&!chat.hidden)fixedDialogue.refresh(residentContext());
  }
  const url=new URL(location.href);
  if(tone==='night')url.searchParams.set('time','night');else url.searchParams.delete('time');
@@ -401,7 +415,7 @@ function updateSeason(){
  const url=new URL(location.href);
  if(season)url.searchParams.set('season','yuzu');else url.searchParams.delete('season');
  history.replaceState(null,'',url);
- if(actor&&!chat.hidden)$('#cast-line').textContent=currentCastLine(actor);
+ if(actor&&!chat.hidden)fixedDialogue.refresh(residentContext());
  needsPaint=true;
 }
 seasonalButton.addEventListener('click',()=>{season=!season;updateSeason();refreshYuzuAction();});
