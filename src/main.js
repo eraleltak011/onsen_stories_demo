@@ -1,5 +1,4 @@
-import {footprintAt} from './object-footprints.js';
-import {bathCanCross,bathFloorTarget,bathLanding,bathOpeningAt,isBathCollisionRoom} from './bath-collision.js';
+import {bathCanCross,bathLanding,isBathCollisionRoom} from './bath-collision.js';
 import {mountThresholdScene,passagePose,thresholdStyle} from './threshold-scene.js';
 import './threshold-scene.css';
 import {mountStrollMusic} from './stroll-music.js';
@@ -56,11 +55,14 @@ import {prepareSurface,paintSurface} from './surface.js';
 import {paintFlow} from './flow.js';
 import {prepareAmbient,paintAmbient} from './ambient.js';
 import {projector,deltas,walkable,canTraverse,route,nearWalkable} from './space.js';
-import {STEP_MS,carryOver,pickHeldDirection,snapTapCell} from './walk-input.js';
+import {STEP_MS,carryOver,pickHeldDirection} from './walk-input.js';
+import {rooms} from './rooms.js';
+import {createWalkControls,keyDirection} from './walk-controls.js';
+import {bathTapTarget} from './tap-target.js';
 const $=s=>document.querySelector(s),canvas=$('#view'),g=canvas.getContext('2d');
 const music=mountStrollMusic($('#bgm-toggle')),inspection=mountInspectBubble($('#stage')),inspectButton=$('#inspect-action');
 const status=$('#current'),note=$('#spot-note'),action=$('#interact'),live=$('#action-note');
-const buttons=new Map(),held=new Map(),reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const buttons=new Map(),reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const threshold=mountThresholdScene($('#stage'),{reduced:()=>reduce.matches});
 let thresholdHero=null;
 const W=1440,H=811;canvas.width=W;canvas.height=H;canvas.style.aspectRatio=W+'/'+H;
@@ -69,7 +71,6 @@ const overviewButton=$('#overview-toggle');
 let overview=false;
 mountControlPresets($('#control-presets'),{body:document.body});
 const same=(a,b)=>a?.[0]===b?.[0]&&a?.[1]===b?.[1], lerp=(a,b,q)=>a+(b-a)*q;
-const keys={ArrowUp:'up',ArrowRight:'right',ArrowDown:'down',ArrowLeft:'left',w:'up',d:'right',s:'down',a:'left'};
 const heroMotion=createVisitorMotion(),propState=createPropState(),propButton=$('#prop-toggle');
 const funState=createFacilityState(),funButton=$('#facility-use'),journey=$('#bus-journey'),busButton=$('#bus-board');
 const stationCard=$('#station-card'),busStrip=$('#bus-strip');let riding=false;
@@ -80,34 +81,6 @@ const marketState=createMarketState(),basketPanel=$('#basket-panel'),basketText=
 const gestureButtons=[...document.querySelectorAll('[data-gesture]')];
 let propWasAnimating=false;
 let m,P,room,visitor,casualVisitor,topVisitor,cell,face='down',segment=null,queue=[],destination=null,spotTarget=null,walkTick=0,last=0,waterPulses=[];
-const rooms={
- hallway:{label:'縁側廊下',map:'./maps/hallway.json',art:'./art/hallway.webp',note:'木の廊下を歩いて、のれんの先へ。庭のそばに絵はがきの棚。'},
- river:{label:'川辺の小公園',map:'./maps/river.json',art:'./art/river.webp',note:'裏通りの先、田んぼの向こうを見渡せる川のほとり。'},
- 'lab-center':{label:'主人公中心・サイズ固定',map:'./map.json',art:'./art/room.webp',note:'キャラが画面中央に留まったまま、同じ大浴場の奥まで歩く。'},
- 'lab-side':{label:'真横・左右スクロール',map:'./maps/bath-side.json',art:'./art/bath-side.webp',note:'左右に歩いて、浴槽の縁と洗い場を横から眺める。'},
- 'lab-oblique':{label:'斜め・固定',map:'./map.json',art:'./art/room.webp',note:'いつもの斜め俯瞰。大浴場を引いた画面で比較する。'},
- 'lab-top':{label:'完全見下ろし・固定',map:'./maps/bath-top.json',art:'./art/bath-top.webp',note:'真上から大浴場をひと目で見渡す。'},
- 'lab-follow':{label:'完全見下ろし・追従',map:'./maps/bath-top.json',art:'./art/bath-top.webp',note:'同じ真上マップに寄って、歩くキャラを追いかける。'},
- bus:{label:'町内バスの車内',map:'./maps/bus.json',art:'./art/bus.webp',note:'窓とつり革の間を歩いて、降り口へ。'},
- 'mall-food':{label:'駅前モール 1F 食品',map:'./maps/mall-food.json',art:'./art/mall-food.webp',note:'駅の改札とは別の入口。焼き菓子と手みやげ。'},
- 'mall-style':{label:'駅前モール 2F 服と雑貨',map:'./maps/mall-style.json',art:'./art/mall-style.webp',note:'服と器を眺めて、奥のエスカレーターへ。'},
- 'mall-books':{label:'駅前モール 3F 本とカフェ',map:'./maps/mall-books.json',art:'./art/mall-books.webp',note:'本を一冊選んで、窓際でひと息。'},
- lanes:{label:'裏通り',map:'./maps/lanes.json',art:'./art/lanes.webp',note:'表の県道を曲がった先。三つの扉が並ぶ。'},
- pachinko:{label:'パチンコ店',map:'./maps/pachinko.json',art:'./art/pachinko.webp',note:'古い台やランプを眺められる、ひっそりした店内。'},
- reuse:{label:'リユース店',map:'./maps/reuse.json',art:'./art/reuse.webp',note:'ラジオ、古い食器、誰かの大事だったもの。'},
- office:{label:'古いビル',map:'./maps/office.json',art:'./art/office.webp',note:'表札のよく読めない会社。受付には赤い電話。'},
- station:{label:'こね土中央駅・改札',map:'./maps/station.json',art:'./art/station.webp',note:'改札と売店のあるコンコース。駅前から帰りのバスに乗れる。'},
- town:{label:'こね土町・県道沿い',map:'./maps/town.json',art:'./art/town.webp',note:'県道沿いに、古い銭湯と近所のスーパー。'},
- market:{label:'スーパー',map:'./maps/market.json',art:'./art/market.webp',note:'かごを手に、棚から好きなものをえらぶ。'},
- bath:{label:'大浴場',map:'./maps/bath-walk.json',art:'./art/room.webp',note:'青釉の湯船と庭窓のある、最初の大浴場。'},
- changing:{label:'脱衣所',map:'./maps/changing.json',art:'./art/changing.webp',note:'籠と木の棚が並ぶ、湯屋の身支度の部屋。'},
- lounge:{label:'休憩所',map:'./maps/lounge.json',art:'./art/lounge.webp',note:'湯上がりに、畳と飲み物でひと休み。'},
- outdoor:{label:'露天風呂',map:'./maps/outdoor.json',art:'./art/outdoor.webp',note:'庭石と木漏れ日の、外の湯。'},
- sauna:{label:'サウナ',map:'./maps/sauna.json',art:'./art/sauna.webp',note:'木の段と丸いサウナストーンの部屋。'},
- shop:{label:'売店',map:'./maps/shop.json',art:'./art/shop.webp',note:'小さな菓子や牛乳瓶が並ぶ、湯屋の売店。'},
- entry:{label:'玄関・番台',map:'./maps/entry.json',art:'./art/entry.webp',note:'靴をそろえたら、のれんの向こうへ。'},
- courtyard:{label:'涼み中庭',map:'./maps/courtyard.json',art:'./art/courtyard.webp',note:'湯上がりの風と、小さな風鈴。'}
-};
 const picker=mountAreaPicker($('#area-picker'),{activeRoom:'town',disabled:true,availableRooms:Object.keys(rooms),onRoom(slug){if(goShortcut(slug)!==false)phone.closeShortcuts();}});
 const roomButtons=picker.roomButtons;
 const cache=new Map(),positions=new Map(),renderCache=new Map();
@@ -704,14 +677,14 @@ function touchWater(){
 }
 function clean(){clearHeld();}
 // A key or pad press that lands mid-step is kept and walked once the tile ends.
-let pending=null;
-function clearHeld(){held.clear();pending=null;}
-function press(id,dir){if(held.has(id))return;held.set(id,dir);if(!segment)step(dir);else pending=dir;}
-function walkHeld(){
- const pick=pickHeldDirection(m,cell,held.values(),d=>!isSide(activeRoom)||d==='left'||d==='right');
+const controls=createWalkControls({moving:()=>Boolean(segment)});
+function clearHeld(){controls.clear();}
+function press(id,dir){if(controls.press(id,dir))step(dir);}
+function walkHeld(dirs){
+ const pick=pickHeldDirection(m,cell,dirs,d=>!isSide(activeRoom)||d==='left'||d==='right');
  if(!pick)return false;
  if(pick.slide&&isBathCollisionRoom(activeRoom)){
-  const want=[...held.values()].at(-1);face=want;
+  const want=dirs.at(-1);face=want;
   if(automaticCrossing(want))return true;
  }
  step(pick.dir);return true;
@@ -735,19 +708,19 @@ function bind(){
  for(const b of gestureButtons)b.addEventListener('click',()=>gesture(b.dataset.gesture));
  window.addEventListener('keydown',e=>{
   if(riding||loading||!m||e.altKey||e.ctrlKey||e.metaKey||e.target instanceof HTMLButtonElement&&e.key===' ')return;
-  const k=e.key,dir=keys[k]??keys[k.toLowerCase()];
+  const k=e.key,dir=keyDirection(k);
   if(k==='Escape'){if(!timeTable.hidden||!stationCard.hidden)closeBus();else inspection.close();return;}
   if(k.toLowerCase()==='e'&&!e.repeat){if(doorAt())goDoor();else if(roadAt())useRoad();else if(funAt())useFun();else if(marketAt())useMarket();else if(propAt())useProp();else if(waterAt())touchWater();else examine();return;}
   if(!dir||(isSide(activeRoom)&&dir!=='left'&&dir!=='right'))return;e.preventDefault();
   press(e.code,dir);
  });
- window.addEventListener('keyup',e=>held.delete(e.code));
+ window.addEventListener('keyup',e=>controls.release(e.code));
  window.addEventListener('blur',clean);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clean();});
  for(const b of document.querySelectorAll('[data-dir]')){
   const dir=b.dataset.dir;
   b.addEventListener('pointerdown',e=>{if(e.button>0||loading||!m)return;e.preventDefault();b.setPointerCapture(e.pointerId);press('p'+e.pointerId,dir);});
-  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>held.delete('p'+e.pointerId));
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>controls.release('p'+e.pointerId));
   b.addEventListener('click',e=>{if(e.detail===0&&!segment)step(dir);});
  }
  let down=null;
@@ -765,16 +738,9 @@ function bind(){
    if(hitsNpc(px-ax,py-ay,actorGeometry(actor))){talkTo();return;}
   }
   if(isBathCollisionRoom(activeRoom)){
-   if(footprintAt(m,[px/W,py/H],{buffer:false}))return;
-   const gate=bathOpeningAt(activeRoom,m.spots,px/W,py/H);
-   if(gate){if(same(gate.at,cell))automaticCrossing(face,true);else choose(gate.at,gate);return;}
-   const [u,v]=P.floor(px/W,py/H);
-   const doors=m.spots.filter(s=>walkPortal(activeRoom,s,rooms)).map(s=>s.at);
-   const to=bathFloorTarget(m,u,v)??snapTapCell(m,u*m.cols,v*m.rows,{avoid:doors});
-   if(to){
-    const landmark=m.spots.find(s=>same(s.at,to)&&!walkPortal(activeRoom,s,rooms));
-    choose(to,landmark??null);
-   }
+   const tap=bathTapTarget({map:m,room:activeRoom,rooms,floor:P.floor,cell,x:px/W,y:py/H});
+   if(tap?.cross)automaticCrossing(face,true);
+   else if(tap)choose(tap.to,tap.spot);
    return;
   }
   const adjusted=activeRoom==='hallway'&&!!(furniture?.thresholds&&furniturePlates?.thresholds);
@@ -997,17 +963,13 @@ function frame(ms){
    cell=segment.to;segment=null;document.body.dataset.cell=cell.join(',');
    if(automaticCrossing()){requestAnimationFrame(frame);return;}
    warmNearbyDoor();
-   if(!queue.length&&!held.size&&!pending)finished();
+   if(!queue.length&&!controls.active)finished();
   }
  }
  if(!segment){
-  const buffered=pending;pending=null;
-  // A short tap that was already released wins over keys still held, so
-  // ↑-held plus a quick → still turns right for one step.
-  const tapped=buffered&&![...held.values()].includes(buffered);
-  if(tapped)step(buffered);
-  else if(held.size>0&&walkHeld()){/* a held key or pad keeps walking */}
-  else if(buffered)step(buffered);
+  const input=controls.next();
+  if(input?.tap)step(input.tap);
+  else if(input?.held&&walkHeld(input.held)){/* a held key or pad keeps walking */}
   else if(queue.length)start(queue.shift());
   else if(document.body.dataset.moving==='true')finished();
   if(segment&&over)segment.t=over;
