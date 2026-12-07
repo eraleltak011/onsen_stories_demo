@@ -1,6 +1,7 @@
 // Every walkable scene: its label, floor map, backdrop plate and one-line note.
 // main.js, the area picker and the map tests all read this one table.
 export const rooms={
+ home:{label:'主人公の自宅',map:'./maps/home.json',art:'./art/home.webp',note:'裏通りの先の小さな畳部屋。着替えて、机を調べて、ひと休みできる。'},
  hallway:{label:'縁側廊下',map:'./maps/hallway.json',art:'./art/hallway.webp',note:'木の廊下を歩いて、のれんの先へ。庭のそばに絵はがきの棚。'},
  river:{label:'川辺の小公園',map:'./maps/river.json',art:'./art/river.webp',note:'裏通りの先、田んぼの向こうを見渡せる川のほとり。'},
  'lab-center':{label:'主人公中心・サイズ固定',map:'./map.json',art:'./art/room.webp',note:'キャラが画面中央に留まったまま、同じ大浴場の奥まで歩く。'},

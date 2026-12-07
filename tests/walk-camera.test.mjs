@@ -7,7 +7,7 @@ import {walkCameraFor,ROOM_ZOOM} from '../src/walk-camera.js';
 import {projector,walkable} from '../src/space.js';
 const W=1440,H=811,near=(a,b)=>Math.abs(a-b)<1e-7;
 const rooms=AREA_GROUPS.filter(g=>g.id!=='test').flatMap(g=>g.rooms.map(([id])=>id));
-test('all 21 regular maps have individually tuned E framing and overview',()=>{
+test('all 22 regular maps have individually tuned E framing and overview',()=>{
  assert.deepEqual(Object.keys(ROOM_ZOOM).sort(),rooms.slice().sort());
  assert.equal(ROOM_ZOOM.bath,CENTER_CAMERA.zoom);
  assert.ok(ROOM_ZOOM.station>ROOM_ZOOM.bus&&ROOM_ZOOM.bath>ROOM_ZOOM.town);

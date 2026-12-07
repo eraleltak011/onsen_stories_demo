@@ -99,7 +99,18 @@ function office(g,W,H,t,night){
   halo(g,W,H,.715+q*.219,.597+.045*Math.sin(q*4+i),.0028,'255,232,169',Math.sin(Math.PI*q)*(night?.24:.38));
  }
 }
-const painters={town,lanes,market,pachinko,reuse,office};
+function home(g,W,H,t,night){
+ if(night){
+  halo(g,W,H,.770,.314,.068,'255,196,118',.20+beat(t,.2,.49)*.045);
+  halo(g,W,H,.694,.557,.087,'255,194,117',.06+beat(t,.6,.49)*.014,.4);
+  return;
+ }
+ for(let i=0;i<8;i++){
+  const q=(t*.11+i*.197)%1;
+  halo(g,W,H,.414+q*.18+Math.sin(t*.61+i)*.016,.503-q*.195+i*.007,.0031,'255,237,186',Math.sin(Math.PI*q)*.54);
+ }
+}
+const painters={town,lanes,market,pachinko,reuse,office,home};
 export function paintRoadLife(g,slug,W,H,t,{night=false}={}){
  const draw=Object.hasOwn(painters,slug)?painters[slug]:null;
  if(!draw||!Number.isFinite(t)||W<=0||H<=0)return;

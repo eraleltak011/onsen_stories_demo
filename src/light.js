@@ -1,6 +1,7 @@
 // A paint-once lighting plate for each room and time. All texture and
 // silhouette detail stays aligned with the original map projection.
 const ROOM_LIGHT={
+ home:{window:[.374,.148,.623,.387],lights:[[.103,.348,.064],[.77,.322,.094],[.882,.332,.06]],reflections:[[.44,.548,.29],[.71,.568,.16]]},
  'bath-side':{lights:[[.15,.32,.08],[.55,.34,.075],[.9,.37,.10]],reflections:[[.28,.57,.23],[.74,.62,.21]]},
  'bath-top':{lights:[[.15,.27,.07],[.81,.29,.10],[.50,.82,.10]],reflections:[[.27,.49,.23],[.73,.54,.21]]},
  bath:{window:[.202,.127,.776,.382],lights:[[.095,.340,.049],[.884,.35,.05],[.954,.409,.049]],reflections:[[.185,.553,.23],[.771,.683,.27]]},

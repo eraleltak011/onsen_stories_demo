@@ -2,9 +2,9 @@ import {test} from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';import {route} from '../src/space.js';
 import {facilityAt,createFacilityState,useFacility,arrivingAt} from '../src/facilities.js';import {AREA_GROUPS} from '../src/area-picker.js';
 const load=id=>JSON.parse(readFileSync(new URL('../public/maps/'+id+'.json',import.meta.url)));
-test('21 map shortcuts and 5 camera modes split into four areas',()=>{
+test('22 map shortcuts and 5 camera modes split into four areas',()=>{
  assert.deepEqual(AREA_GROUPS.map(x=>x.label),['県道エリア','銭湯内','中心地','テスト']);
- const ids=AREA_GROUPS.flatMap(g=>g.rooms.map(([id])=>id));assert.equal(ids.length,26);assert.equal(new Set(ids).size,26);
+ const ids=AREA_GROUPS.flatMap(g=>g.rooms.map(([id])=>id));assert.equal(ids.length,27);assert.equal(new Set(ids).size,27);
  assert.ok(ids.includes('station')&&ids.includes('mall-food')&&ids.includes('bus')&&ids.includes('lab-center'));
 });
 test('shopping floors connect in both directions; station entrance remains separate',()=>{
