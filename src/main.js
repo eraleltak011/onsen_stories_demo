@@ -36,6 +36,8 @@ import {hitsNpc,npcGeometry,playerAtlasSize} from './character-scale.js';
 import {walkCameraFor} from './walk-camera.js';
 import {LAB_MODES,isSide,isTop,sceneFor,positionKey,paintTopVisitor} from './lab-modes.js';
 import {createHomeLife,homeActionLabel,useHomeSpot} from './home-life.js';
+import {createGameState} from './engine/game-state.js';
+import {ITEMS} from './engine/items.js';
 import {outfitFor,drawCasual} from './outfit.js';
 import {prepareBusPanes,paintBusPanes} from './bus-windows.js';
 import {AREA_GROUPS,mountAreaPicker} from './area-picker.js';
@@ -64,7 +66,14 @@ import {rooms} from './rooms.js';
 import {createWalkControls,keyDirection} from './walk-controls.js';
 import {bathTapTarget} from './tap-target.js';
 const $=s=>document.querySelector(s),canvas=$('#view'),g=canvas.getContext('2d');
-const homeLife=createHomeLife((()=>{try{return window.localStorage;}catch{return null;}})());
+// The single game save (flags, money, inventory). UI reads and changes it only
+// through this object; see docs/engine-contract.md.
+const gameState=createGameState({storage:(()=>{try{return window.localStorage;}catch{return null;}})()});
+const homeLife=createHomeLife(gameState);
+// With ?debug in the URL, the console and the debug menu can reach the engine.
+// The wallet text follows the state at once, whoever changed it (shop, talk, debug menu).
+gameState.subscribe(change=>{if(change.type==='wallet'||change.type==='load'||change.type==='reset')queueMicrotask(refreshHome);});
+if(new URLSearchParams(location.search).has('debug'))window.konetsuchi=Object.freeze({state:gameState,items:ITEMS});
 const homeWallet=$('#home-wallet');
 const music=mountStrollMusic($('#bgm-toggle')),inspection=mountInspectBubble($('#stage')),inspectButton=$('#inspect-action');
 const showExamineMarker=mountExamineMarker($('#stage'),()=>examine(true));

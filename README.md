@@ -29,3 +29,7 @@ Vite が表示するURLを開きます。縦長のステージから始めるに
 PRではテストとビルドを実行し、試遊用 `dist/` を Actions の成果物として保存します。成果物は自動公開されません。スマホでURLを開くためのプレビュー公開先は別途用意し、公開版の Pages と切り離します。
 
 Pagesで試遊URLを作る場合は **Settings → Pages → Source → GitHub Actions** を選びます。main に変更が反映されると自動でデプロイされます。手動の場合は **Actions → Deploy game to Pages → Run workflow** で main を指定します。PRからは公開しません。
+
+## ゲームの状態（フラグ・お金・持ち物）
+
+フラグ・お金・持ち物は `src/engine/game-state.js` の1つの保存データ（`localStorage` の `konetsuchi.save.v1`）にまとめています。画面側から使う関数と変更通知の形は [docs/engine-contract.md](docs/engine-contract.md) にあります。URL に `debug` を付けると（例：`?debug=1`）、コンソールから `window.konetsuchi.state` を触れます。
