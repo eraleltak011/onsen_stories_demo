@@ -1,3 +1,5 @@
+import {mountGameMenu} from './ui/game-menu.js';
+import './ui/game-menu.css';
 import {bathCanCross,bathLanding,isBathCollisionRoom} from './bath-collision.js';
 import {mountThresholdScene,passagePose,thresholdStyle} from './threshold-scene.js';
 import './threshold-scene.css';
@@ -97,7 +99,7 @@ const marketState=createMarketState(),basketPanel=$('#basket-panel'),basketText=
 const gestureButtons=[...document.querySelectorAll('[data-gesture]')];
 let propWasAnimating=false;
 let m,P,room,visitor,casualVisitor,tealVisitor,topVisitor,cell,face='down',segment=null,queue=[],destination=null,spotTarget=null,walkTick=0,last=0,waterPulses=[];
-const picker=mountAreaPicker($('#area-picker'),{activeRoom:'town',disabled:true,availableRooms:Object.keys(rooms),onRoom(slug){if(goShortcut(slug)!==false)phone.closeShortcuts();}});
+const picker=mountAreaPicker($('#area-picker'),{activeRoom:'town',disabled:true,availableRooms:Object.keys(rooms).filter(id=>new URLSearchParams(location.search).get('debug')==='1'||!LAB_MODES[id]),onRoom(slug){if(goShortcut(slug)!==false)phone.closeShortcuts();}});
 const roomButtons=picker.roomButtons;
 const cache=new Map(),positions=new Map(),renderCache=new Map();
 const timeButtons=[...document.querySelectorAll('.time-switch button')];
@@ -734,7 +736,7 @@ function bind(){
  $('#station-close').addEventListener('click',()=>{closeBus();if(!funButton.hidden)funButton.focus({preventScroll:true});});
  for(const b of gestureButtons)b.addEventListener('click',()=>gesture(b.dataset.gesture));
  window.addEventListener('keydown',e=>{
-  if(riding||loading||!m||e.altKey||e.ctrlKey||e.metaKey||e.target instanceof HTMLButtonElement&&e.key===' ')return;
+  if(riding||loading||!m||document.querySelector('dialog[open]')||e.altKey||e.ctrlKey||e.metaKey||e.target instanceof HTMLButtonElement&&e.key===' ')return;
   const k=e.key,dir=keyDirection(k);
   if(k==='Escape'){if(!timeTable.hidden||!stationCard.hidden)closeBus();else inspection.close();return;}
   if(k.toLowerCase()==='e'&&!e.repeat){if(doorAt())goDoor();else if(roadAt())useRoad();else if(funAt())useFun();else if(marketAt())useMarket();else if(propAt())useProp();else if(waterAt())touchWater();else examine();return;}
@@ -1136,6 +1138,7 @@ async function switchRoom(input,{arrive=null,fresh=false,walkThrough=false}={}){
   console.error(e);
  }finally{transition?.cancel();}
 }
+mountGameMenu({doc:document,gameState,debug:new URLSearchParams(location.search).get('debug')==='1',onOpen:clean});
 (async()=>{
  try{
   [visitor,casualVisitor,tealVisitor,topVisitor]=await Promise.all([image('./art/visitor.webp'),image('./art/visitor-casual.webp').catch(()=>null),image('./art/visitor-casual-teal.webp').catch(()=>null),image('./art/hero-top.webp').catch(()=>null)]);
