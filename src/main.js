@@ -56,6 +56,8 @@ import {prepareSurface,paintSurface} from './surface.js';
 import {paintFlow} from './flow.js';
 import {prepareAmbient,paintAmbient} from './ambient.js';
 import {projector,deltas,walkable,canTraverse,route,nearWalkable} from './space.js';
+import {collisionDebugEnabled,paintCollision} from './collision-debug.js';
+const debugCollision=collisionDebugEnabled(location.search);
 const $=s=>document.querySelector(s),canvas=$('#view'),g=canvas.getContext('2d');
 const music=mountStrollMusic($('#bgm-toggle')),inspection=mountInspectBubble($('#stage')),inspectButton=$('#inspect-action');
 const status=$('#current'),note=$('#spot-note'),action=$('#interact'),live=$('#action-note');
@@ -967,7 +969,9 @@ function render(ms){
   const [gx,gy]=folkFoot(guest);painters.push([gy,()=>paintFolk(guest,gx,gy,ms)]);
  }
  painters.sort((a,b)=>a[0]-b[0]);for(const [,draw] of painters)draw();
- foreground(painters.at(-1)[0]);g.restore();
+ foreground(painters.at(-1)[0]);
+ if(debugCollision)paintCollision(g,m,W,H,{cell});
+ g.restore();
 }
 function frame(ms){
  if(!m||loading){last=ms;requestAnimationFrame(frame);return;}
