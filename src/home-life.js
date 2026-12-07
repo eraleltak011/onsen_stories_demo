@@ -1,19 +1,26 @@
-export const HOME_KEY='konetsuchi.home.v1';
+import {createGameState,LEGACY_HOME_KEY} from './engine/game-state.js';
+// The old home save key. It is only read once, to fold it into the game save.
+export const HOME_KEY=LEGACY_HOME_KEY;
 export const POCKET_MONEY=500;
 export const OUTERWEAR=Object.freeze({ochre:'山吹色の上着',teal:'青緑の上着'});
-
-export function createHomeLife(storage){
- let saved;
- try{saved=JSON.parse(storage?.getItem(HOME_KEY)??'null');}catch{}
- const state={coat:saved?.coat==='teal'?'teal':'ochre',claimed:saved?.claimed===true,yen:0};
- if(state.claimed)state.yen=Number.isSafeInteger(saved?.yen)&&saved.yen>=0?saved.yen:POCKET_MONEY;
- const save=()=>{try{storage?.setItem(HOME_KEY,JSON.stringify(state));}catch{}};
+// Home actions on top of the shared game state (flags home.coat and
+// home.pocket-money, and the wallet). Accepts the game state, or a Storage for
+// tests and older callers.
+export function createHomeLife(source){
+ const state=source?.wallet&&source?.flags?source:createGameState({storage:source});
+ const coat=()=>state.flags.get('home.coat')==='teal'?'teal':'ochre';
+ const claimed=()=>state.flags.has('home.pocket-money');
  return {
-  get coat(){return state.coat;},get yen(){return state.yen;},get claimed(){return state.claimed;},
-  changeCoat(){state.coat=state.coat==='teal'?'ochre':'teal';save();return OUTERWEAR[state.coat];},
+  get coat(){return coat();},get yen(){return state.wallet.yen;},get claimed(){return claimed();},
+  changeCoat(){
+   const next=coat()==='teal'?'ochre':'teal';
+   if(next==='teal')state.flags.set('home.coat','teal');else state.flags.clear('home.coat');
+   return OUTERWEAR[next];
+  },
   takePocketMoney(){
-   if(state.claimed)return 0;
-   state.claimed=true;state.yen=POCKET_MONEY;save();return POCKET_MONEY;
+   if(claimed())return 0;
+   state.batch(()=>{state.flags.set('home.pocket-money');state.wallet.earn(POCKET_MONEY,'home.pocket-money');});
+   return POCKET_MONEY;
   }
  };
 }

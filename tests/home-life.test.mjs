@@ -7,6 +7,7 @@ import {outfitFor} from '../src/outfit.js';
 import {projector,route,walkable} from '../src/space.js';
 import {walkPortal} from '../src/walk-portals.js';
 import {HOME_KEY,createHomeLife,homeActionLabel,useHomeSpot} from '../src/home-life.js';
+import {SAVE_KEY} from '../src/engine/game-state.js';
 const raw=id=>JSON.parse(readFileSync(new URL('../public/maps/'+id+'.json',import.meta.url)));
 const home=raw('home'),lanes=raw('lanes');
 const spot=id=>home.spots.find(s=>s.id===id);
@@ -55,6 +56,7 @@ test('pocket money cannot be collected twice and sleeping advances the time',()=
  assert.equal(reloaded.yen,500);
  assert.equal(useHomeSpot('home',spot('bed'),life,'day').tone,'night');
  assert.equal(useHomeSpot('home',spot('bed'),life,'night').tone,'day');
- db.setItem(HOME_KEY,'{bad');
+ // A corrupt save (and a corrupt old home save) starts from an empty wallet.
+ db.setItem(HOME_KEY,'{bad');db.setItem(SAVE_KEY,'{bad');
  assert.equal(createHomeLife(db).yen,0);
 });
