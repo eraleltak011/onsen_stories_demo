@@ -139,31 +139,98 @@ URL に `debug` があるとき（例：`?debug=1`）は、コンソールから
 
 アイコン画像などの見た目は画面側で、`id` をキーにして持ってください（例：`src/ui/item-art.js`）。
 
-## 会話の仕組み（予定・下書き）
+## 会話の仕組み：`src/engine/dialogue.js`
 
-②でエンジン側が作ります。画面側は、次の形を表示できる会話ウィンドウを先に作れます。
+会話はデータ（`src/engine/talk-scripts.js`）で書き、エンジンが条件の判定・結果の反映・文の差し込みをします。**画面側は `current` を表示して、`next()` か `choose(id)` を呼ぶだけです。**
 
 ```js
-// エンジンが返す「1つの場面」
+import {startDialogue} from './engine/dialogue.js';
+import {TALK} from './engine/talk-scripts.js';
+
+const talk = startDialogue('keeper', {state: gameState, room: activeRoom, tone, season}, TALK);
+talk.current     // 今の場面（下の形）。終わったら null
+talk.next()      // 選択肢がないときに進む。終わったら null
+talk.choose(id)  // 選択肢を選ぶ。選べなければ false
+talk.done        // 終わったら true
+talk.topic       // 今の話題の id（あいさつ中は null）
+```
+
+- `startDialogue` は、知らない話し相手なら `null` を返す
+- `season` は柚子湯の日なら `'yuzu'`、それ以外は `null`
+
+### 場面の形
+
+```js
 {
   speaker: {id:'keeper', name:'番台のおじいさん', portrait:'./art/…'} | null, // null は地の文
-  text: '靴は揃えとけよ。',
-  choices: [ {id:'ask', label:'手袋のことを聞く', disabled:false} ], // 空なら「次へ」で進む
-  end: false
+  text: '靴は揃えとけよ。',            // {yen} などは埋めたあと
+  choices: [ {id:'lost-mitten', label:'青い手袋を預かる', disabled:false} ],
+  end: false                           // true なら、これが最後のページ
 }
 ```
 
+- `choices` が空なら「次へ」を表示して `next()` を呼ぶ。`end: true` なら「閉じる」でよい
+- `disabled: true` の選択肢は、押せない状態で表示する（例：お金が足りない「買う」）
+- 会話の最初は、その人のあいさつと話題の一覧（選択肢）
+
+### 会話データの書き方
+
+話し相手（`speakers`）と、話題（`topics`）の組み合わせで書きます。
+
 ```js
-const talk = startDialogue('keeper', {state: gameState, room, tone});
-talk.current     // 上の場面
-talk.next()      // 選択肢がないときに進む
-talk.choose(id)  // 選択肢を選ぶ
-talk.done        // 終わったら true
+{
+  speakers: { keeper: {name, portrait, greeting:[{when, text}], onTalk:[効果]} },
+  topics: [{
+    id:'lost-mitten', speaker:'keeper', label:'青い手袋を預かる', when:{条件},
+    start:'take',
+    nodes: {
+      take: {text:'…', do:[効果], choices:[{id, label, to, when, enable, do}], next:'次の場面', fail:'失敗したときの場面'}
+    }
+  }]
+}
 ```
 
-- 会話の条件（フラグ・持ち物・お金・昼夜）と結果（フラグを立てる・お金・アイテム）はエンジン側で処理する
-- 画面側は `current` を表示して `next` か `choose` を呼ぶだけにする
-- 変数を差し込んだ文（「{yen}円」など）も、エンジン側で埋めてから渡す
+- あいさつは `greeting` のうち、条件に合う最初の1つ
+- 話題は、条件（`when`）に合うものだけが選択肢に出る
+- 選択肢の `to` に `'@greet'` を書くとあいさつ（話題の一覧）に戻り、`'@end'` を書くと会話が終わる
+- 場面の `speaker` に `'narrator'` を書くと地の文、別の話し相手の id を書くとその人のセリフ
+
+**条件**（`when` と `enable`。書かなければ常に成立）
+
+| 書き方 | 意味 |
+|---|---|
+| `{flag:'x'}` | フラグが立っている |
+| `{flag:'x', is:値}` | フラグがその値（フラグがないときは不成立） |
+| `{flag:'x', gte:n}`、`{flag:'x', lt:n}` | 数値のフラグ（ないときは0として比べる） |
+| `{item:'milk', count:2}` | 2個以上持っている（`count` を省くと1個） |
+| `{yen:{gte:150}}`、`{yen:{lt:150}}` | 所持金 |
+| `{tone:'night'}`、`{room:'entry'}`、`{season:'yuzu'}` | 会話を始めたときの状況 |
+| `{all:[…]}`、`{any:[…]}`、`{not:{…}}` | 組み合わせ |
+
+**効果**（`do`。1つの場面・選択肢の効果は、まとめて反映される）
+
+| 書き方 | 意味 |
+|---|---|
+| `{set:'x', value:値}`、`{clear:'x'}`、`{add:'x', by:1}` | フラグを立てる／消す／数値を増やす |
+| `{give:'milk', count:1}`、`{take:'milk', count:1}` | アイテムを渡す／受け取る |
+| `{earn:100}`、`{spend:100}` | お金を受け取る／払う |
+| `{buy:'milk'}` | 店で買う（`gameState.purchase` と同じ） |
+
+- 効果が1つでも失敗したら、その場面の効果はすべて取り消され、`fail` の場面を表示する（`fail` がなければ効果なしでその場面を表示）
+- 失敗してもよい効果には `soft:true` を付ける（例：すでに持っているアイテムを渡す）
+
+**文の差し込み**：`{name}`（話し相手の名前）、`{yen}`（所持金）、`{item:milk}`（持っている数）
+
+書き間違いは `validateLibrary(TALK)` で見つかります。テスト（`tests/dialogue.test.mjs`）で毎回確認しています。
+
+### 今の会話データ
+
+| 中身 | 場所 |
+|---|---|
+| 店の人17人のあいさつ（柚子湯の日 → 夜 → 昼の順に選ぶ。話すと `met.<id>`） | `src/engine/talk-scripts.js`（`src/cast.js` から自動で作る） |
+| 短編「青い片手袋」（番台 → スーパー → 中央駅。糸の色を答える選択肢つき） | `src/engine/stories/lost-mitten.js` |
+
+今の吹き出し（`#cast-chat`）は、あいさつを `startDialogue` から取り、手袋の話は今のボタン（`#lost-tell`、`#lost-answer`）のまま `src/lost-and-found.js` 経由でエンジンを動かしています。会話ウィンドウができたら、`talk.current` をそのまま表示する形に置き換えられます。
 
 ## 今あるフラグ
 
@@ -171,5 +238,16 @@ talk.done        // 終わったら true
 |---|---|---|
 | `home.coat` | `'teal'`（ない＝山吹色） | `src/home-life.js` |
 | `home.pocket-money` | `true` | `src/home-life.js` |
+| `story.lost-mitten.step` | `0`〜`3`（ない＝0。3でクリア） | `src/engine/stories/lost-mitten.js` |
+| `met.<id>` | `true`（例：`met.keeper`） | 会話を始めたとき（`src/engine/talk-scripts.js`） |
 
-古い保存データの `konetsuchi.home.v1` は、最初の起動時にここへ引き継ぎます。手袋の話（`konetsuchi.lost-mitten.v1`）などは、会話の仕組みと一緒に②で移します。
+| アイテム | 持っている間 |
+|---|---|
+| `blue-mitten` | 手袋の話のステップ1〜2（番台で預かってから、中央駅で届けるまで） |
+
+古い保存データは次のように引き継ぎます。
+
+- `konetsuchi.home.v1`：最初の起動時に引き継ぐ
+- `konetsuchi.lost-mitten.v1`：新しい保存データに `story.lost-mitten.step` がまだなければ、いつでも引き継ぐ（すでに新しい保存データがある人にも届く）
+
+人物帖（`people.js`）・おつかい帳（`errands.js`）・写真（`fieldnotes.js`）は、まだそれぞれの保存データのままです。
