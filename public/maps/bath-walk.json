@@ -28,21 +28,21 @@
  ],
  "blocked": [
   {
-   "id": "turquoise-pool",
+   "id": "towel-basket",
    "rect": [
     0,
-    0,
-    6,
-    10
+    9,
+    2,
+    1
    ]
   },
   {
-   "id": "jade-pool",
+   "id": "wooden-bucket",
    "rect": [
-    10,
-    0,
-    4,
-    4
+    2,
+    9,
+    1,
+    1
    ]
   },
   {

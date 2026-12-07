@@ -56,6 +56,7 @@ import {prepareSurface,paintSurface} from './surface.js';
 import {paintFlow} from './flow.js';
 import {prepareAmbient,paintAmbient} from './ambient.js';
 import {projector,deltas,walkable,canTraverse,route,nearWalkable} from './space.js';
+import {STEP_MS,carryOver,pickHeldDirection,snapTapCell} from './walk-input.js';
 const $=s=>document.querySelector(s),canvas=$('#view'),g=canvas.getContext('2d');
 const music=mountStrollMusic($('#bgm-toggle')),inspection=mountInspectBubble($('#stage')),inspectButton=$('#inspect-action');
 const status=$('#current'),note=$('#spot-note'),action=$('#interact'),live=$('#action-note');
@@ -471,7 +472,7 @@ function xy([x,y]){const p=P.screen((x+.5)/m.cols,(y+.5)/m.rows);return [p[0]*W,
 function playerFoot(){
  const [x,y]=xy(cell);
  if(!segment)return [x,y];
- const [tx,ty]=xy(segment.to),q=Math.min(1,segment.t/155);
+ const [tx,ty]=xy(segment.to),q=Math.min(1,segment.t/STEP_MS);
  return [lerp(x,tx,q),lerp(y,ty,q)];
 }
 function resetView(slug){
@@ -508,7 +509,7 @@ function choose(to,spot=null,speaker=null){
  if(riding||loading||!m)return;
  const path=route(m,pathFrom(),to);
  if(path===null)return;
- closeBus();closeChat();inspection.close();held.clear();queue=path;destination=to;spotTarget=spot;talkTarget=speaker;
+ closeBus();closeChat();inspection.close();clearHeld();queue=path;destination=to;spotTarget=spot;talkTarget=speaker;
  if(!path.length&&!segment){finished();return;}
  document.body.dataset.moving='true';document.body.dataset.destination=to.join(',');
 }
@@ -599,7 +600,7 @@ function goShortcut(slug){
 }
 async function ride(to){
  if(riding||loading||!((activeRoom==='town'&&to==='station'&&roadAt()?.id==='bus-stop')||(activeRoom==='station'&&to==='town'&&doorAt()?.room==='town')))return;
- selectRide(to);closeBus();closeChat();held.clear();queue=[];destination=null;spotTarget=null;talkTarget=null;riding=true;
+ selectRide(to);closeBus();closeChat();clearHeld();queue=[];destination=null;spotTarget=null;talkTarget=null;riding=true;
  picker.setDisabled(true);document.body.dataset.bus='boarding';
  $('#journey-text').textContent=arrivalLabel()+'行きのバスに乗った。';journey.hidden=false;
  try{
@@ -701,7 +702,20 @@ function touchWater(){
  document.body.dataset.touched=w.id;
  reportInspection('湯面に、輪がひとつ、ふたつ。','湯面');
 }
-function clean(){held.clear();}
+function clean(){clearHeld();}
+// A key or pad press that lands mid-step is kept and walked once the tile ends.
+let pending=null;
+function clearHeld(){held.clear();pending=null;}
+function press(id,dir){if(held.has(id))return;held.set(id,dir);if(!segment)step(dir);else pending=dir;}
+function walkHeld(){
+ const pick=pickHeldDirection(m,cell,held.values(),d=>!isSide(activeRoom)||d==='left'||d==='right');
+ if(!pick)return false;
+ if(pick.slide&&isBathCollisionRoom(activeRoom)){
+  const want=[...held.values()].at(-1);face=want;
+  if(automaticCrossing(want))return true;
+ }
+ step(pick.dir);return true;
+}
 function mountSpots(){
  buttons.clear();$('#spots').replaceChildren();
  for(const spot of m.spots){
@@ -725,14 +739,14 @@ function bind(){
   if(k==='Escape'){if(!timeTable.hidden||!stationCard.hidden)closeBus();else inspection.close();return;}
   if(k.toLowerCase()==='e'&&!e.repeat){if(doorAt())goDoor();else if(roadAt())useRoad();else if(funAt())useFun();else if(marketAt())useMarket();else if(propAt())useProp();else if(waterAt())touchWater();else examine();return;}
   if(!dir||(isSide(activeRoom)&&dir!=='left'&&dir!=='right'))return;e.preventDefault();
-  if(!held.has(e.code)){held.set(e.code,dir);if(!segment)step(dir);}
+  press(e.code,dir);
  });
  window.addEventListener('keyup',e=>held.delete(e.code));
  window.addEventListener('blur',clean);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clean();});
  for(const b of document.querySelectorAll('[data-dir]')){
   const dir=b.dataset.dir;
-  b.addEventListener('pointerdown',e=>{if(e.button>0||loading||!m)return;e.preventDefault();b.setPointerCapture(e.pointerId);held.set('p'+e.pointerId,dir);if(!segment)step(dir);});
+  b.addEventListener('pointerdown',e=>{if(e.button>0||loading||!m)return;e.preventDefault();b.setPointerCapture(e.pointerId);press('p'+e.pointerId,dir);});
   for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>held.delete('p'+e.pointerId));
   b.addEventListener('click',e=>{if(e.detail===0&&!segment)step(dir);});
  }
@@ -741,7 +755,7 @@ function bind(){
  canvas.addEventListener('pointercancel',()=>{down=null;});
  canvas.addEventListener('pointerup',e=>{
   if(riding||loading||!P){down=null;return;}
-  if(!down||down[2]!==activeRoom||down[3]!==e.pointerId||Math.hypot(e.clientX-down[0],e.clientY-down[1])>11){down=null;return;}down=null;
+  if(!down||down[2]!==activeRoom||down[3]!==e.pointerId||Math.hypot(e.clientX-down[0],e.clientY-down[1])>(e.pointerType==='touch'?18:11)){down=null;return;}down=null;
   const box=canvas.getBoundingClientRect();
   const pointer=stageToWorld(currentStage(),(e.clientX-box.left)*canvas.width/box.width,(e.clientY-box.top)*canvas.height/box.height);
   if(!pointer)return;
@@ -754,7 +768,9 @@ function bind(){
    if(footprintAt(m,[px/W,py/H],{buffer:false}))return;
    const gate=bathOpeningAt(activeRoom,m.spots,px/W,py/H);
    if(gate){if(same(gate.at,cell))automaticCrossing(face,true);else choose(gate.at,gate);return;}
-   const [u,v]=P.floor(px/W,py/H),to=bathFloorTarget(m,u,v);
+   const [u,v]=P.floor(px/W,py/H);
+   const doors=m.spots.filter(s=>walkPortal(activeRoom,s,rooms)).map(s=>s.at);
+   const to=bathFloorTarget(m,u,v)??snapTapCell(m,u*m.cols,v*m.rows,{avoid:doors});
    if(to){
     const landmark=m.spots.find(s=>same(s.at,to)&&!walkPortal(activeRoom,s,rooms));
     choose(to,landmark??null);
@@ -953,7 +969,7 @@ function render(ms){
  const x=baseX+(thresholdHero?.x??0),y=baseY+(thresholdHero?.y??0);
  let z=cell[1]/Math.max(1,m.rows-1);
  if(segment){
-  const q=Math.min(1,segment.t/155);
+  const q=Math.min(1,segment.t/STEP_MS);
   z=lerp(z,segment.to[1]/Math.max(1,m.rows-1),q);
  }
  if(destination&&segment){
@@ -973,21 +989,25 @@ function frame(ms){
  if(!m||loading){last=ms;requestAnimationFrame(frame);return;}
  const dt=last?Math.min(54,ms-last):0;last=ms;
  if(ambientMotion)ambientClock+=dt;
- const didMove=Boolean(segment);
+ const didMove=Boolean(segment);let over=0;
  if(segment){
   segment.t+=dt;walkTick+=dt;
-  if(segment.t>=155){
+  if(segment.t>=STEP_MS){
+   over=carryOver(segment.t);
    cell=segment.to;segment=null;document.body.dataset.cell=cell.join(',');
    if(automaticCrossing()){requestAnimationFrame(frame);return;}
    warmNearbyDoor();
-   if(!queue.length&&!held.size)finished();
+   if(!queue.length&&!held.size&&!pending)finished();
   }
  }
  if(!segment){
-  const manual=[...held.values()].at(-1);
-  if(manual)step(manual);
+  const buffered=pending;pending=null;
+  const walked=held.size>0&&walkHeld();
+  if(walked){/* a held key or pad keeps walking */}
+  else if(buffered)step(buffered);
   else if(queue.length)start(queue.shift());
   else if(document.body.dataset.moving==='true')finished();
+  if(segment&&over)segment.t=over;
  }
  const crowdMoving=folkArt&&tickCrowd(crowd,dt,{tone,avoid:[cell,segment?.to],paused:reduce.matches||!ambientMotion,chatId:folkChatId,now:ambientClock/1000});
  if(crowd){const trace=crowd.people.map(p=>p.bio.id+':'+p.cell.join(',')+(p.walk?'*':'')).join('|');if(document.body.dataset.townfolk!==trace)document.body.dataset.townfolk=trace;const profiles=crowd.people.map(p=>p.bio.id+':'+folkView(p.facing)).join('|');if(document.body.dataset.folkViews!==profiles)document.body.dataset.folkViews=profiles;}
@@ -1030,7 +1050,7 @@ async function switchRoom(input,{arrive=null,fresh=false,walkThrough=false}={}){
  if(slug===activeRoom&&!loading)return;
  const ticket=++requestId;
  if(activeRoom&&!loading)positions.set(positionKey(activeRoom),[...cell]);
- loading=true;closeBus();closeChat();closeFolk();inspection.close();manualGesture=null;held.clear();queue=[];segment=null;destination=null;spotTarget=null;talkTarget=null;
+ loading=true;closeBus();closeChat();closeFolk();inspection.close();manualGesture=null;clearHeld();queue=[];segment=null;destination=null;spotTarget=null;talkTarget=null;
  const loader=$('#loading'),phoneOn=document.body.dataset.phoneMode==='on';
  const move=Boolean(activeRoom&&room&&!riding);
  const physical=move&&walkThrough&&!reduce.matches;
@@ -1107,7 +1127,7 @@ async function switchRoom(input,{arrive=null,fresh=false,walkThrough=false}={}){
  try{
   [visitor,casualVisitor,topVisitor]=await Promise.all([image('./art/visitor.webp'),image('./art/visitor-casual.webp').catch(()=>null),image('./art/hero-top.webp').catch(()=>null)]);
   bind();$('#test-reset').addEventListener('click',()=>{
-   if(!LAB_MODES[activeRoom]||loading)return;held.clear();queue=[];segment=null;destination=null;spotTarget=null;talkTarget=null;waterPulses=[];closeChat();
+   if(!LAB_MODES[activeRoom]||loading)return;clearHeld();queue=[];segment=null;destination=null;spotTarget=null;talkTarget=null;waterPulses=[];closeChat();
    cell=m.spawn;face=isSide(activeRoom)?'right':'down';heroMotion.reset();resetView(activeRoom);finished();needsPaint=true;
   });for(const b of roomButtons)b.disabled=false;
   ambientButton.disabled=false;
