@@ -3,9 +3,9 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {route,walkable} from '../src/space.js';
 import {cast,withCast} from '../src/cast.js';
-// Every room listed in main.js, with the map it really loads and its shopkeeper.
-const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-const rooms=[...main.matchAll(/^ ?'?([\w-]+)'?:\{label:'[^']*',map:'\.\/([^']+)'/gm)].map(([,slug,map])=>({slug,map}));
+import {rooms as table} from '../src/rooms.js';
+// Every room the game can open, with the map it really loads and its shopkeeper.
+const rooms=Object.entries(table).map(([slug,{map}])=>({slug,map}));
 const load=({slug,map})=>withCast(JSON.parse(readFileSync(new URL('../public/'+map,import.meta.url))),cast[slug]);
 test('every room is found',()=>assert.ok(rooms.length>=21,String(rooms.length)));
 for(const r of rooms)test(r.slug+': no walkable tile is cut off, and every spot and shopkeeper can be reached',()=>{
